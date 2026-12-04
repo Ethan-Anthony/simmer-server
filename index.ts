@@ -11,7 +11,7 @@ await mongoose.connect(CONNECTION_STRING);
 const app = express();
 app.use(cors({
   credentials: true,
-  origin: process.env.CLIENT_URL || "http://localhost:3000",
+  origin: (process.env.CLIENT_URL || "http://localhost:3000").replace(/\/+$/, ""),
 }));
 const sessionOptions: session.SessionOptions = {
   secret: process.env.SESSION_SECRET || "simmer",
@@ -30,6 +30,13 @@ app.use(express.json());
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", db: mongoose.connection.readyState === 1 ? "connected" : "disconnected" });
+});
+
+// TEMPORARY: checks that the session cookie survives between Vercel and Render.
+// Call twice from the deployed client; count should go 1 then 2. Remove once auth works.
+app.get("/api/session-test", (req, res) => {
+  req.session["count"] = (req.session["count"] || 0) + 1;
+  res.json({ count: req.session["count"] });
 });
 
 app.listen(process.env.PORT || 4000);
