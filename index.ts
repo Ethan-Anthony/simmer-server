@@ -3,6 +3,14 @@ import express from "express";
 import cors from "cors";
 import session from "express-session";
 import mongoose from "mongoose";
+import UserRoutes from "./Simmer/Users/routes";
+import RecipeRoutes from "./Simmer/Recipes/routes";
+import ReviewRoutes from "./Simmer/Reviews/routes";
+import FavoriteRoutes from "./Simmer/Favorites/routes";
+import FollowRoutes from "./Simmer/Follows/routes";
+import FeedRoutes from "./Simmer/Feeds/routes";
+import CuisineRoutes from "./Simmer/Cuisines/routes";
+import ImageRoutes from "./Simmer/Images/routes";
 
 const CONNECTION_STRING =
   process.env.DATABASE_CONNECTION_STRING || "mongodb://127.0.0.1:27017/simmer";
@@ -27,16 +35,29 @@ if (process.env.SERVER_ENV !== "development") {
 }
 app.use(session(sessionOptions));
 app.use(express.json());
+UserRoutes(app);
+RecipeRoutes(app);
+ReviewRoutes(app);
+FavoriteRoutes(app);
+FollowRoutes(app);
+FeedRoutes(app);
+CuisineRoutes(app);
+ImageRoutes(app);
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", db: mongoose.connection.readyState === 1 ? "connected" : "disconnected" });
 });
 
-// TEMPORARY: checks that the session cookie survives between Vercel and Render.
-// Call twice from the deployed client; count should go 1 then 2. Remove once auth works.
-app.get("/api/session-test", (req, res) => {
-  req.session["count"] = (req.session["count"] || 0) + 1;
-  res.json({ count: req.session["count"] });
+// Turn Mongoose validation errors (bad enum value, missing required field)
+// into a 400 with a readable message instead of a 500 stack trace.
+app.use((err, req, res, next) => {
+  if (err instanceof mongoose.Error.ValidationError) {
+    const message = Object.values(err.errors).map((e) => e.message).join(", ");
+    res.status(400).json({ message });
+    return;
+  }
+  console.error(err);
+  res.status(500).json({ message: "Something went wrong" });
 });
 
 app.listen(process.env.PORT || 4000);
